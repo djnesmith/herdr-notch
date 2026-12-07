@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 // The borderless window that carries the notch, and the pointer tracking that opens and closes it.
@@ -72,9 +73,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.markTick() }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in self?.markTick() }
         markTick()
+        // The pointer is checked 40 times a second only while it is on the notch or the panel is open or closing.
+        // The rest of the time the timer is off, and any pointer movement onto the notch turns it back on.
+        let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+        NSEvent.addGlobalMonitorForEvents(matching: moves) { [weak self] _ in self?.pointerMoved() }
+        NSEvent.addLocalMonitorForEvents(matching: moves) { [weak self] e in self?.pointerMoved(); return e }
+        stripWatch = store.$strip.sink { [weak self] in if !$0.isEmpty { self?.wake() } }   // fork: the strip needs tick()
+        wake()
         if pinned { open() }
-        let t = Timer(timeInterval: 1.0 / 40, repeats: true) { [weak self] _ in self?.tick() }
-        RunLoop.main.add(t, forMode: .common)
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
             self.layoutForScreen()
@@ -111,7 +117,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                width: Geometry.cardGap + Geometry.cardWidth, height: store.cardHeight)
     }
 
+    var timer: Timer?
+
+    var stripWatch: AnyCancellable?
+
+    /// Fork: the hardware notch only (#3), where the pointer opens the panel.
+    var notchRect: NSRect { Zones(screen: screen.frame, geo: geo).notch }
+
+    func wake() {
+        guard timer == nil else { return }
+        let t = Timer(timeInterval: 1.0 / 40, repeats: true) { [weak self] _ in self?.tick() }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    func rest() { timer?.invalidate(); timer = nil }
+
+    func pointerMoved() {
+        if timer == nil, notchRect.contains(NSEvent.mouseLocation) { wake() }
+    }
+
     func open() {
+        wake()
         closedAt = nil; leftAt = nil
         store.announcement = nil
         store.strip = []
@@ -171,7 +198,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if stripTick(m, z) { return }
-        if !notch.contains(m) { armed = true; enteredAt = nil; return }
+        if !notch.contains(m) {
+            armed = true; enteredAt = nil
+            if !windowLarge && store.strip.isEmpty { rest() }   // closed, no strip, pointer elsewhere: nothing to watch until it moves back
+            return
+        }
         guard armed, NSEvent.pressedMouseButtons == 0 else { return }
         if enteredAt == nil { enteredAt = Date() }
         if Date().timeIntervalSince(enteredAt!) > 0.07 { enteredAt = nil; open() }   // a short dwell, so passing over doesn't open it

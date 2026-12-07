@@ -79,8 +79,11 @@ while the pointer is on it. Several at once share one strip (4 rows, then "and N
 - Only live terminals with a status in herdr-core's snapshot can fire; a plain shell has none.
 - Nothing goes in the menu bar row: the strip's top edge is below it, and while it shows the window
   takes clicks only on the strip.
+- The strip runs on the 40 Hz pointer timer (`tick` -> `stripTick`). Upstream turns that timer off while the
+  pointer is away from the notch (7812838), so a new strip turns it back on (`stripWatch`), and it stays on
+  until the strip is gone. `notchRect`, which wakes it, is the hardware notch (#3).
 - Files: `Sources/HerdrNotch/NeedsYou.swift` (new), `Store.swift` (`strip`, `showStrip`), `Window.swift`
-  (`stripTick`, `Zones.strip`), `NotchView.swift`, `Tests/HerdrNotchTests/NeedsYouTests.swift`
+  (`stripTick`, `Zones.strip`, `stripWatch`), `NotchView.swift`, `Tests/HerdrNotchTests/NeedsYouTests.swift`
 - Check: `swift test` passes.
 
 ### 6. A mark left of the notch
