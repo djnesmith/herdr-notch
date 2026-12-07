@@ -18,7 +18,7 @@ final class NeedsYouTests: XCTestCase {
         XCTAssertEqual(n.update([agent("p1", .blocked)], focused: nil).map(\.id), ["p1"])     // left and came back
     }
 
-    func testNeverForDoneIdleOrUnknown() {
+    func testNeverForDoneIdleOrWorking() {
         var n = NeedsYou()
         _ = n.update([agent("p1", .working)], focused: nil)
         for s in [AgentState.done, .idle, .working, .done] {
@@ -50,5 +50,14 @@ final class NeedsYouTests: XCTestCase {
         let many = Strip.size((1...9).map { agent("p\($0)", .blocked, space: String(repeating: "x", count: 80)) })
         XCTAssertLessThanOrEqual(many.width, Geometry.panelWidth)
         XCTAssertEqual(many.height, CGFloat(Strip.maxRows + 1) * Strip.rowHeight + 8)           // 4 rows and "and 5 more"
+    }
+
+    func testTheStripKeepsThePointerTimerAwake() {
+        let one = [agent("p1", .blocked)]
+        XCTAssertTrue(PointerTimer.wakes(strip: one))
+        XCTAssertFalse(PointerTimer.wakes(strip: []))
+        XCTAssertTrue(PointerTimer.rests(windowLarge: false, strip: []))          // closed, nothing showing
+        XCTAssertFalse(PointerTimer.rests(windowLarge: false, strip: one))        // a strip is showing
+        XCTAssertFalse(PointerTimer.rests(windowLarge: true, strip: []))          // open or closing
     }
 }

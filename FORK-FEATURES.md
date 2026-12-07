@@ -3,7 +3,7 @@ Read this before merging upstream. Every item must still work after the merge.
 # Fork features
 
 What `djnesmith/herdr-notch` changes from `advpropsys/herdr-notch`. The list comes from
-`git log upstream/main..djnesmith`. Rule: every change adds its entry here and a line to the
+`git log upstream/main..herdr-app` (branch `herdr-app`, cut from `djnesmith` on 2026-12-07). Rule: every change adds its entry here and a line to the
 fork block at the top of `README.md`, in the same commit.
 
 After a merge, run `swift test`, then `./build.sh /Applications` and
@@ -34,7 +34,8 @@ for the detail card, `herdr-app status` for the space in front, and on a click `
   `defaults delete com.djnesmith.herdr-notch source` clears it.
 - `Store.parseSnapshot` and `Store.jumpCommands` are split out of `snapshot()` and `jump(to:)` only so the
   tests can reach them.
-- Files: `Sources/HerdrNotch/Store.swift`, `Tests/HerdrNotchTests/AppSourceTests.swift`
+- Files: `Sources/HerdrNotch/Store.swift`, `main.swift` (no `source:` line), `Model.swift` (no `"claude"` name),
+  `Tests/HerdrNotchTests/AppSourceTests.swift`; deleted `TerminalHerdr.swift` and `TerminalHerdrTests.swift`
 - Check: `swift test` passes. `HerdrNotch --dump` lists the app's agents.
 
 ### 3. Almost nothing over the menu bar while closed
@@ -51,6 +52,9 @@ clicks only on itself, its detail card and the notch-wide strip above it.
   `tick`), `main.swift` (render size), `Tests/HerdrNotchTests/ZonesTests.swift`
 - After an upstream merge, keep `RootView.size` returning the notch size while closed, whatever upstream
   adds to the closed view.
+- Upstream 7812838 (merged 2026-12-07) has two halves. Its pointer timer that rests away from the notch
+  applies here. Its stepped marks (`Mark.stepped`, used by `Count` in the closed view) do not run here,
+  because the closed view they draw in is gone; the code stays so upstream merges stay easy.
 - Check: `swift test` passes (`testClosedNotchIsTheHardwareNotchWhateverTheAgentsDo`). With agents
   running, nothing shows right of the notch; status items and "<<" click normally; resting on the
   notch opens the panel.
@@ -81,9 +85,10 @@ while the pointer is on it. Several at once share one strip (4 rows, then "and N
   takes clicks only on the strip.
 - The strip runs on the 40 Hz pointer timer (`tick` -> `stripTick`). Upstream turns that timer off while the
   pointer is away from the notch (7812838), so a new strip turns it back on (`stripWatch`), and it stays on
-  until the strip is gone. `notchRect`, which wakes it, is the hardware notch (#3).
+  until the strip is gone (`PointerTimer`). `notchRect`, which wakes it, is the hardware notch (#3).
 - Files: `Sources/HerdrNotch/NeedsYou.swift` (new), `Store.swift` (`strip`, `showStrip`), `Window.swift`
-  (`stripTick`, `Zones.strip`, `stripWatch`), `NotchView.swift`, `Tests/HerdrNotchTests/NeedsYouTests.swift`
+  (`stripTick`, `Zones.strip`, `stripWatch`, `PointerTimer`), `NotchView.swift`,
+  `Tests/HerdrNotchTests/NeedsYouTests.swift`
 - Check: `swift test` passes.
 
 ### 6. A mark left of the notch

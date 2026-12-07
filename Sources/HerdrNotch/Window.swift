@@ -24,6 +24,13 @@ struct Zones {
     }
 }
 
+/// Fork: when the 40 Hz pointer timer may stop with the pointer off the notch (upstream 7812838). The "needs you"
+/// strip (#5) runs on that timer, so a strip wakes it and it never stops while one shows.
+enum PointerTimer {
+    static func wakes(strip: [Agent]) -> Bool { !strip.isEmpty }
+    static func rests(windowLarge: Bool, strip: [Agent]) -> Bool { !windowLarge && strip.isEmpty }
+}
+
 final class Panel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
@@ -78,7 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
         NSEvent.addGlobalMonitorForEvents(matching: moves) { [weak self] _ in self?.pointerMoved() }
         NSEvent.addLocalMonitorForEvents(matching: moves) { [weak self] e in self?.pointerMoved(); return e }
-        stripWatch = store.$strip.sink { [weak self] in if !$0.isEmpty { self?.wake() } }   // fork: the strip needs tick()
+        stripWatch = store.$strip.sink { [weak self] in if PointerTimer.wakes(strip: $0) { self?.wake() } }
         wake()
         if pinned { open() }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
@@ -200,7 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if stripTick(m, z) { return }
         if !notch.contains(m) {
             armed = true; enteredAt = nil
-            if !windowLarge && store.strip.isEmpty { rest() }   // closed, no strip, pointer elsewhere: nothing to watch until it moves back
+            if PointerTimer.rests(windowLarge: windowLarge, strip: store.strip) { rest() }   // nothing to watch until it moves back
             return
         }
         guard armed, NSEvent.pressedMouseButtons == 0 else { return }

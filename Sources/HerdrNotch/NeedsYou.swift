@@ -3,8 +3,8 @@ import SwiftUI
 
 // Fork: a strip under the notch when an agent starts needing you, since the closed notch shows nothing.
 
-/// Which agents go on the strip. herdr's `blocked` is its "waiting on you" state (a permission, question or
-/// trust prompt on screen); done, idle, working and unknown never count. An agent fires once when it enters
+/// Which agents go on the strip. herdr-core's `blocked` status is its "waiting on you" state (its `kind` says
+/// why, e.g. `permission`); done, idle and working never count. An agent fires once when it enters
 /// `blocked`, and again only after it has left and come back. Not while its space is the one in front of you.
 struct NeedsYou {
     private var waiting: Set<String> = []
