@@ -24,7 +24,6 @@ final class NeedsYouTests: XCTestCase {
         for s in [AgentState.done, .idle, .working, .done] {
             XCTAssertEqual(n.update([agent("p1", s)], focused: nil).count, 0)
         }
-        XCTAssertEqual(TerminalHerdr.state("unknown"), .idle)                                  // unknown maps to idle
     }
 
     func testAlreadyWaitingAtLaunchIsNotNews() {

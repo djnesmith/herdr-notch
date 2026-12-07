@@ -23,26 +23,19 @@ Upstream ignores a failed signature (`|| true`); here a failed signature stops t
 
 ## Features
 
-### 2. Terminal herdr as a source
-Upstream reads the desktop Herdr app's herdr-core (`hc`, `herdr-app`). Agents run in terminal herdr
-(the `herdr` TUI) live in a separate server that `hc` never lists. Each poll now tries terminal herdr
-first and uses the desktop app only when it doesn't answer. Upstream's source still works as before.
-- Reads only, with fixed arguments and no shell: `herdr agent list` and `herdr workspace list` every 3 s,
-  and `herdr agent read <pane> --lines 20` every 2 s while a detail card is open. A click runs
-  `herdr workspace focus <id>` and then `herdr agent focus <pane>`. It never sends keys or text, and it
-  never creates or closes anything. The binary is `/opt/homebrew/bin/herdr` or `/usr/local/bin/herdr`.
-- Status: herdr's `working`, `blocked`, `done` and `idle` map to the same states. `unknown` and any new
-  value show as idle. herdr gives no time for a status, so the app notes when it first sees a change;
-  an agent already in a state at launch counts from "unknown time" and isn't news.
-- The "you" lane follows herdr's focused workspace while a terminal app (iTerm2, Ghostty, Terminal,
-  kitty, WezTerm, Alacritty, Warp) is in front. It can't tell which terminal window shows herdr.
-- To force a source: `defaults write com.djnesmith.herdr-notch source terminal` (or `desktop`);
-  `defaults delete com.djnesmith.herdr-notch source` goes back to automatic. `--dump` prints the source.
-- history.json stores the same fields as upstream (no cwd, no terminal text).
-- Files: `Sources/HerdrNotch/TerminalHerdr.swift` (new), `Store.swift`, `Model.swift` ("claude" shows
-  as Claude Code), `main.swift`, `Package.swift` (test target), `Tests/HerdrNotchTests/TerminalHerdrTests.swift`
-- Check: `swift test` passes. With terminal herdr running, `HerdrNotch --dump` prints `source: terminal`
-  and counts its agents.
+### 2. Terminal herdr as a source: removed 2026-12-07, Herdr app only
+David moved from the `herdr` TUI to the Herdr app on 2026-11-29. His words (2026-12-06): "herdr-notch we
+need to switch to a branch that works with herdr app not tui". Branch `herdr-app` takes out the TUI source
+(`TerminalHerdr.swift`, the `source` default, the terminal branches in `Store.swift` and `--dump`). The
+app is read exactly as upstream reads it: the first line of `hc events --json`, `hc read <t> --lines 20`
+for the detail card, `herdr-app status` for the space in front, and on a click `herdr-app do space.select
+--id <space>` then `herdr-app do pane.focus --terminal <t>`.
+- An old `defaults write com.djnesmith.herdr-notch source ...` value is now ignored;
+  `defaults delete com.djnesmith.herdr-notch source` clears it.
+- `Store.parseSnapshot` and `Store.jumpCommands` are split out of `snapshot()` and `jump(to:)` only so the
+  tests can reach them.
+- Files: `Sources/HerdrNotch/Store.swift`, `Tests/HerdrNotchTests/AppSourceTests.swift`
+- Check: `swift test` passes. `HerdrNotch --dump` lists the app's agents.
 
 ### 3. Almost nothing over the menu bar while closed
 Upstream draws counters (left of the notch), a small last-hour trace (right of it) and a one-line
@@ -74,17 +67,16 @@ app's status colors. `Support/make-icon.swift` draws it; `Support/AppIcon.icns` 
 ### 5. A "needs you" strip
 The closed notch shows nothing (#3), so when an agent starts waiting on David a small strip drops in
 below the menu bar, where the open panel sits, with one row per agent: "<space> needs you". Clicking a
-row jumps there (the same `workspace focus` + `agent focus` as the panel). It goes after 5 s, but not
+row jumps there (the same `herdr-app do space.select` + `pane.focus` as the panel). It goes after 5 s, but not
 while the pointer is on it. Several at once share one strip (4 rows, then "and N more"). No sound.
-- Trigger: an agent entering herdr's `blocked` state. herdr sets it from on-screen prompts (its built-in
-  rules include `permission_prompt`, `question_prompt`, `trust_prompt`, `approval_prompt`,
-  `tool_permission`). `done`, `idle`, `working` and `unknown` never fire. Once per transition: no
+- Trigger: an agent entering the `blocked` state in herdr-core's status (`status.state` in
+  `hc events --json`; its `kind` says why, e.g. `permission`). `done`, `idle` and `working` never fire,
+  and neither do child agents. Once per transition: no
   repeat while it stays blocked; again only after it leaves and comes back. Agents already blocked when
   the app starts don't fire.
-- Not for the space in front of you: herdr's focused workspace while a terminal app is in front. If
-  focus can't be read (another app in front), it shows.
-- Only agents in `herdr agent list` can fire. Workspaces that only view another machine over ssh (they
-  read `unknown`) have no agents there, so they never fire.
+- Not for the space in front of you: the Herdr app's current space (`herdr-app status`) while Herdr is the
+  front app. If another app is in front, it shows.
+- Only live terminals with a status in herdr-core's snapshot can fire; a plain shell has none.
 - Nothing goes in the menu bar row: the strip's top edge is below it, and while it shows the window
   takes clicks only on the strip.
 - Files: `Sources/HerdrNotch/NeedsYou.swift` (new), `Store.swift` (`strip`, `showStrip`), `Window.swift`
@@ -95,7 +87,7 @@ while the pointer is on it. Several at once share one strip (4 rows, then "and N
 Nothing was drawn while closed (#3), so there was no sign the app was running. Upstream's left ear
 (counts for waiting and working agents, 58-98 pt wide) comes back trimmed to one 8 pt dot in a 32 pt
 strip flush against the notch's left edge, in the menu bar row. The dot is red with the number of
-waiting agents while any agent is in herdr's `blocked` state, amber while any works, dim otherwise.
+waiting agents while any agent is `blocked`, amber while any works, dim otherwise.
 A click on it opens the panel; hovering the notch still does. Only its own 32 pt strip takes clicks.
 - Nothing is drawn right of the notch, where the status icons and the "<<" overflow button live.
 - App menus share the left side. A long menu runs up to the notch, and the mark sits above it, so it

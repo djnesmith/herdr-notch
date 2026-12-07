@@ -8,9 +8,8 @@
 
 - **Signed with the fork's own identity** and the hardened runtime, bundle ID
   `com.djnesmith.herdr-notch`. Install with `./build.sh /Applications`.
-- **Terminal herdr:** shows the agents running in the `herdr` TUI, not only the desktop app's. It
-  picks whichever answers, terminal first; `defaults write com.djnesmith.herdr-notch source desktop`
-  (or `terminal`) forces one. Still read and focus only.
+- **Herdr app only:** the earlier terminal-herdr (TUI) source is removed; it reads the Herdr app's
+  herdr-core, as upstream does.
 - **Nothing right of the notch while closed:** no counters or trace there; hover the notch to open the
   panel. Menu bar icons and "<<" next to the notch stay visible and clickable.
 - **A "needs you" strip:** when an agent starts waiting on you in a space you're not looking at, a
